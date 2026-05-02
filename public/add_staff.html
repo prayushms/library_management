@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Staff - Library System</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; background-color: #f4f7f6; color: #333; }
+        header { background-color: #2c3e50; color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        .nav-links a { color: white; text-decoration: none; margin-left: 20px; }
+        .nav-links a:hover { text-decoration: underline; }
+        .container { padding: 2rem; max-width: 600px; margin: auto; }
+        .card { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        
+        h2 { color: #2c3e50; margin-top: 0; }
+        label { display: block; margin-top: 15px; font-weight: bold; color: #7f8c8d; font-size: 0.9rem; }
+        
+        input, select { 
+            width: 100%; 
+            padding: 12px; 
+            margin-top: 5px; 
+            border: 1px solid #ddd; 
+            border-radius: 4px; 
+            box-sizing: border-box; 
+            font-size: 1rem;
+        }
+
+        button { width: 100%; padding: 12px; background-color: #3498db; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 1rem; margin-top: 25px;}
+        button:hover { background-color: #2980b9; }
+        .error-container { background-color: #fadbd8;  color: #c0392b; padding: 20px;  border-radius: 8px; text-align: center; display: none; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h2>Library Admin Portal</h2>
+        <div class="nav-links">
+            <a href="index.html">Dashboard</a>
+            <a href="manage.html">Manage Data</a>
+            <a href="profile.html">Member Profiles</a>
+        </div>
+    </header>
+
+    <div class="container">
+        <div id="error-box" class="error-container">
+            <h3>Access Denied</h3>
+            <p>Only Administrators can register new staff members.</p>
+            <button onclick="window.location.href='index.html'">Return to Dashboard</button>
+        </div>
+
+        <div class="card" id="main-form">
+            <h2>Register New Staff</h2>
+            <p style="color: #7f8c8d;">Fill in the details to create a new system user.</p>
+            <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
+
+            <label>Full Name</label>
+            <input type="text" id="staff_name" placeholder="e.g. Rahul Sharma">
+
+            <label>Email Address</label>
+            <input type="email" id="staff_email" placeholder="rahul@library.com">
+
+            <label>Contact Number</label>
+            <input type="text" id="staff_contact" placeholder="0123456789">
+
+            <label>System Username</label>
+            <input type="text" id="username" placeholder="Choose a unique username">
+
+            <label>System Password</label>
+            <input type="password" id="password" placeholder="Assign a password">
+
+            <label>Access Role</label>
+            <select id="role">
+                <option value="Staff">Staff (Standard Access)</option>
+                <option value="Admin">Admin (Full Control)</option>
+            </select>
+
+            <button onclick="submitStaff()">Create Account</button>
+        </div>
+    </div>
+
+    <script>
+        const userRole = localStorage.getItem('role');
+        if (userRole !== 'Admin') {
+            document.getElementById('main-form').style.display = 'none';
+            document.getElementById('error-box').style.display = 'block';
+        }
+
+        async function submitStaff() {
+            const payload = {
+                name: document.getElementById('staff_name').value,
+                email: document.getElementById('staff_email').value,
+                contact: document.getElementById('staff_contact').value,
+                username: document.getElementById('username').value,
+                password: document.getElementById('password').value,
+                role: document.getElementById('role').value,
+                requesterRole: userRole
+            };
+
+            // Basic Validation
+            if (!payload.username || !payload.password || !payload.name) {
+                alert("Please fill in all required fields.");
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/add-staff', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    alert("✅ Success: " + data.message);
+                    window.location.href = 'index.html';
+                } else {
+                    alert("❌ Error: " + data.error);
+                }
+            } catch (error) {
+                alert("❌ Connection failed.");
+            }
+        }
+         window.onload = function() {
+            // 1. Get the role from storage
+            const userRole = localStorage.getItem('role');
+            const nav = document.querySelector('.nav-links');
+
+            // 2. Dynamic Navigation Logic
+            if (userRole === 'Admin') {
+                // Add "Add Staff" link ONLY for Admins
+                nav.innerHTML += '<a href="add_staff.html">Add Staff</a>';
+                nav.innerHTML += '<a href="#" onclick="logout()" style="color:#e74c3c;">Logout</a>';
+            } else {
+                // Just a logout button for Staff
+                nav.innerHTML += '<a href="#" onclick="logout()" style="color:#e74c3c;">Logout</a>';
+            }
+
+            // 3. Load the actual database data
+            loadBooks(); 
+        };
+        function logout() {
+            localStorage.removeItem('role');
+            window.location.href = 'login.html';
+        }
+    </script>
+</body>
+</html>

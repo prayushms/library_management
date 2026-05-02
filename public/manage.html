@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Books & Members</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; background-color: #f4f7f6; color: #333; }
+        header { background-color: #2c3e50; color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        .nav-links a { color: white; text-decoration: none; margin-left: 20px; }
+        .nav-links a:hover { text-decoration: underline; }
+        .container { padding: 2rem; max-width: 1000px; margin: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+        .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .card h3 { margin-top: 0; color: #2c3e50; border-bottom: 2px solid #ecf0f1; padding-bottom: 10px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; color: #7f8c8d; font-size: 0.9rem; }
+        input[type="text"], input[type="email"], input[type="number"] { 
+            width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; 
+        }
+        button { width: 100%; padding: 12px; background-color: #27ae60; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 1rem; margin-top: 10px; }
+        button:hover { background-color: #219653; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h2>📚 Library Admin Portal</h2>
+        <div class="nav-links">
+            <a href="index.html">Dashboard</a>
+            <a href="manage.html">Manage Data</a>
+            <a href="profile.html">Member Profiles</a>
+        </div>
+    </header>
+
+    <div class="container">
+        
+        <div class="card">
+            <h3>👤 Register New Member</h3>
+            <form id="memberForm" onsubmit="addMember(event)">
+                <div class="form-group">
+                    <label>Full Name *</label>
+                    <input type="text" id="m_name" required>
+                </div>
+                <div class="form-group">
+                    <label>Email Address *</label>
+                    <input type="email" id="m_email" required>
+                </div>
+                <div class="form-group">
+                    <label>Phone Number</label>
+                    <input type="text" id="m_phone">
+                </div>
+                <div class="form-group">
+                    <label>Home Address</label>
+                    <input type="text" id="m_address">
+                </div>
+                <button type="submit">Save Member</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3>📖 Add New Book</h3>
+            <form id="bookForm" onsubmit="addBook(event)">
+                <div class="form-group">
+                    <label>Book Title *</label>
+                    <input type="text" id="b_title" required>
+                </div>
+                <div class="form-group">
+                    <label>Category (e.g., Fiction, Science)</label>
+                    <input type="text" id="b_category">
+                </div>
+                <div class="form-group" style="display: flex; gap: 10px;">
+                    <div style="flex: 1;">
+                        <label>Year</label>
+                        <input type="number" id="b_year" min="1000" max="2099">
+                    </div>
+                    <div style="flex: 1;">
+                        <label>Price (Rs.)</label>
+                        <input type="number" id="b_price" step="0.01">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Publisher ID (Must exist in database) *</label>
+                    <input type="number" id="b_publisher" required>
+                </div>
+                <button type="submit" style="background-color: #3498db;">Save Book</button>
+            </form>
+        </div>
+
+    </div>
+    <div class="card">
+    <h3>Remove Record</h3>
+    <input type="number" id="deleteId" placeholder="Enter ID (Book/Member)">
+    <button onclick="deleteRecord('book')" style="background-color: #c0392b;">Delete Book</button>
+    <button onclick="deleteRecord('member')" style="background-color: #c0392b;">Delete Member</button>
+</div>
+
+<script>
+async function deleteRecord(type) {
+    const id = document.getElementById('deleteId').value;
+    if (!id) return alert("Please enter an ID.");
+
+    if (!confirm(`Are you sure you want to delete this ${type}? This action cannot be undone.`)) return;
+
+    try {
+        const response = await fetch(`/api/${type}/${id}`, { method: 'DELETE' });
+        const data = await response.json();
+        
+        if (response.ok) {
+            alert("✅ " + data.message);
+            location.reload();
+        } else {
+            alert("❌ Error: " + data.error);
+        }
+    } catch (error) {
+        alert("❌ Failed to connect to server.");
+    }
+}
+</script>
+
+    <script>
+        async function addMember(event) {
+            event.preventDefault(); // Prevents the page from refreshing immediately
+            
+            const memberData = {
+                name: document.getElementById('m_name').value,
+                email: document.getElementById('m_email').value,
+                phone: document.getElementById('m_phone').value,
+                address: document.getElementById('m_address').value
+            };
+
+            try {
+                const response = await fetch('/api/members', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(memberData)
+                });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    alert('✅ ' + data.message);
+                    document.getElementById('memberForm').reset(); // Clear the form
+                } else {
+                    alert('❌ Error: ' + data.error);
+                }
+            } catch (error) { alert('❌ Could not connect to server.'); }
+        }
+
+        async function addBook(event) {
+            event.preventDefault();
+            
+            const bookData = {
+                title: document.getElementById('b_title').value,
+                category: document.getElementById('b_category').value,
+                year: document.getElementById('b_year').value,
+                price: document.getElementById('b_price').value,
+                publisher_id: document.getElementById('b_publisher').value
+            };
+
+            try {
+                const response = await fetch('/api/books', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(bookData)
+                });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    alert('✅ ' + data.message);
+                    document.getElementById('bookForm').reset();
+                } else {
+                    alert('❌ Error: ' + data.error);
+                }
+            } catch (error) { alert('❌ Could not connect to server.'); }
+        }
+
+         // 1. Immediate Security Check: Protect the page
+if (!localStorage.getItem('role')) {
+    window.location.href = 'login.html';
+}
+
+window.onload = function() {
+    setupNavigation();
+    
+    // If the page has its own load function (like loadBooks or loadProfiles), call it here
+    if (typeof loadBooks === "function") loadBooks();
+    if (typeof loadProfiles === "function") loadProfiles();
+};
+
+function setupNavigation() {
+    const userRole = localStorage.getItem('role');
+    const nav = document.querySelector('.nav-links');
+    
+    if (!nav) return;
+
+    if (userRole === 'Admin') {
+        nav.innerHTML += '<a href="add_staff.html">Add Staff</a>';
+    }
+
+    nav.innerHTML += '<a href="#" onclick="logout()" style="color:#e74c3c;">Logout</a>';
+}
+
+function logout() {
+    localStorage.removeItem('role');
+    window.location.href = 'login.html';
+}
+    </script>
+</body>
+</html>

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Member Profiles</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; background-color: #f4f7f6; color: #333; }
+        header { background-color: #2c3e50; color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        .nav-links a { color: white; text-decoration: none; margin-left: 20px; }
+        .nav-links a:hover { text-decoration: underline; }
+        .container { padding: 2rem; max-width: 1000px; margin: auto; }
+        
+        .search-bar { display: flex; gap: 10px; margin-bottom: 30px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        input[type="number"] { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 16px;}
+        button { padding: 10px 20px; background-color: #3498db; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        button:hover { background-color: #2980b9; }
+
+        .profile-card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 20px; display: none; }
+        .profile-card h3 { margin-top: 0; color: #2c3e50; border-bottom: 2px solid #ecf0f1; padding-bottom: 10px; }
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+        .info-item { background: #f8f9fa; padding: 10px; border-radius: 4px; border-left: 4px solid #3498db; }
+        .info-item strong { display: block; font-size: 0.85rem; color: #7f8c8d; text-transform: uppercase; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background-color: #ecf0f1; }
+        .status-fine { color: #e74c3c; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h2>📚 Library Admin Portal</h2>
+        <div class="nav-links">
+            <a href="index.html">Dashboard</a>
+            <a href="manage.html">Manage Data</a>
+            <a href="profile.html">Member Profiles</a>
+        </div>
+    </header>
+
+    <div class="container">
+        
+        <div class="search-bar">
+            <input type="text" id="memberSearchId" placeholder="Enter Member ID or Name" required>
+            <button onclick="fetchProfile()">Lookup Member</button>
+        </div>
+
+       <div id="errorMessage" style="color: red; text-align: center; display: none; font-weight: bold;"></div>
+
+        <div id="multipleResultsContainer" class="profile-card">
+            <h3>👥 Multiple Members Found</h3>
+            <p>Please select the correct member from the list below:</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="multipleResultsBody"></tbody>
+            </table>
+        </div>
+
+        <div id="profileContainer" class="profile-card">
+            <h3>👤 Member Information</h3>
+            <div class="info-grid">
+                <div class="info-item"><strong>Name</strong> <span id="p_name"></span></div>
+                <div class="info-item"><strong>Email</strong> <span id="p_email"></span></div>
+                <div class="info-item"><strong>Phone</strong> <span id="p_phone"></span></div>
+                <div class="info-item"><strong>Address</strong> <span id="p_address"></span></div>
+            </div>
+
+            <h3>📖 Currently Checked Out</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Book ID</th>
+                        <th>Title</th>
+                        <th>Issue Date</th>
+                        <th>Due Date</th>
+                    </tr>
+                </thead>
+                <tbody id="activeLoansBody">
+                    </tbody>
+            </table>
+
+            <h3 style="margin-top: 30px;">📚 Reading History</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Book ID</th>
+                        <th>Title</th>
+                        <th>Returned On</th>
+                        <th>Fines Paid</th>
+                    </tr>
+                </thead>
+                <tbody id="pastHistoryBody">
+                    </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <script>
+        // Helper function to make dates look nice (e.g., "YYYY-MM-DD")
+        function formatDate(dateString) {
+            if (!dateString) return "N/A";
+            return new Date(dateString).toISOString().split('T')[0];
+        }
+
+       async function fetchProfile(forceId = null) {
+            // If forceId exists, use it. Otherwise, read the search box.
+            const searchValue = forceId || document.getElementById('memberSearchId').value;
+            const profileContainer = document.getElementById('profileContainer');
+            const multipleContainer = document.getElementById('multipleResultsContainer');
+            const errorMsg = document.getElementById('errorMessage');
+
+            if (!searchValue) return;
+
+            try {
+                const response = await fetch(`/api/members/${encodeURIComponent(searchValue)}`);
+                const data = await response.json();
+
+                // Reset all views
+                profileContainer.style.display = 'none';
+                multipleContainer.style.display = 'none';
+                errorMsg.style.display = 'none';
+
+                if (!response.ok) {
+                    errorMsg.style.display = 'block';
+                    errorMsg.innerText = '❌ ' + data.error;
+                    return;
+                }
+
+                // SCENARIO A: Multiple people found! Show the list.
+                if (data.type === 'multiple') {
+                    multipleContainer.style.display = 'block';
+                    const tbody = document.getElementById('multipleResultsBody');
+                    tbody.innerHTML = '';
+                    
+                    data.members.forEach(member => {
+                        tbody.innerHTML += `
+                            <tr>
+                                <td>${member.member_id}</td>
+                                <td><strong>${member.name}</strong></td>
+                                <td>${member.email}</td>
+                                <td><button onclick="fetchProfile(${member.member_id})">View Profile</button></td>
+                            </tr>
+                        `;
+                    });
+                    return; // Stop here, wait for them to click a button
+                }
+
+                // SCENARIO B: Only 1 person found! Show the profile normally.
+                profileContainer.style.display = 'block';
+
+                // Fill Profile Info
+                document.getElementById('p_name').innerText = data.profile.name;
+                document.getElementById('p_email').innerText = data.profile.email;
+                document.getElementById('p_phone').innerText = data.profile.phone || 'N/A';
+                document.getElementById('p_address').innerText = data.profile.address || 'N/A';
+
+                // Fill Active Loans
+                const activeBody = document.getElementById('activeLoansBody');
+                activeBody.innerHTML = '';
+                if (data.activeLoans.length === 0) {
+                    activeBody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:gray;">No books currently checked out.</td></tr>';
+                } else {
+                    data.activeLoans.forEach(loan => {
+                        activeBody.innerHTML += `
+                            <tr>
+                                <td>${loan.book_id}</td>
+                                <td><strong>${loan.title}</strong></td>
+                                <td>${formatDate(loan.issue_date)}</td>
+                                <td>${formatDate(loan.due_date)}</td>
+                            </tr>
+                        `;
+                    });
+                }
+
+                // Fill Past History
+                const pastBody = document.getElementById('pastHistoryBody');
+                pastBody.innerHTML = '';
+                if (data.pastHistory.length === 0) {
+                    pastBody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:gray;">No reading history found.</td></tr>';
+                } else {
+                    data.pastHistory.forEach(loan => {
+                        const fineText = parseFloat(loan.fine_amount) > 0 
+                            ? `<span class="status-fine">₹${parseFloat(loan.fine_amount).toFixed(2)}</span>` 
+                            : '₹0.00';
+
+                        pastBody.innerHTML += `
+                            <tr>
+                                <td>${loan.book_id}</td>
+                                <td>${loan.title}</td>
+                                <td>${formatDate(loan.return_date)}</td>
+                                <td>${fineText}</td>
+                            </tr>
+                        `;
+                    });
+                }
+
+            } catch (error) {
+                console.error("Fetch error:", error);
+                alert("❌ Could not connect to the server.");
+            }
+        }
+        // 1. Immediate Security Check: Protect the page
+if (!localStorage.getItem('role')) {
+    window.location.href = 'login.html';
+}
+
+// 2. Initialize Navigation and Page Data
+window.onload = function() {
+    setupNavigation();
+    
+    // If the page has its own load function (like loadBooks or loadProfiles), call it here
+    if (typeof loadBooks === "function") loadBooks();
+    if (typeof loadProfiles === "function") loadProfiles();
+};
+
+function setupNavigation() {
+    const userRole = localStorage.getItem('role');
+    const nav = document.querySelector('.nav-links');
+    
+    if (!nav) return; // Safety check
+
+    // Add Admin-only links
+    if (userRole === 'Admin') {
+        nav.innerHTML += '<a href="add_staff.html">Add Staff</a>';
+    }
+    nav.innerHTML += '<a href="#" onclick="logout()" style="color:#e74c3c; ">Logout</a>';
+}
+
+function logout() {
+    // Clear session and redirect
+    localStorage.removeItem('role');
+    window.location.href = 'login.html';
+}
+    </script>
+</body>
+</html>
